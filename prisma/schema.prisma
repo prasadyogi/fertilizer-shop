@@ -1,0 +1,142 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      String   @default("admin")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Product {
+  id          String            @id @default(cuid())
+  name        String
+  barcode     String?           @unique
+  type        String
+  description String?
+  unit        String            // kg, liter, bag, etc.
+  quantity    Float             @default(0)
+  minStock    Float             @default(10) // for low stock alerts
+  pricePerUnit Float
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  sales       Sale[]
+  purchaseItems PurchaseOrderItem[]
+  stockMovements StockMovement[]
+}
+
+model Customer {
+  id          String    @id @default(cuid())
+  name        String
+  phone       String?
+  email       String?
+  address     String?
+  totalDue    Float     @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  sales       Sale[]
+  payments    Payment[]
+}
+
+model Supplier {
+  id            String          @id @default(cuid())
+  name          String
+  phone         String?
+  email         String?
+  address       String?
+  totalDue      Float           @default(0)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  purchaseOrders PurchaseOrder[]
+  payments      Payment[]
+}
+
+model PurchaseOrder {
+  id          String              @id @default(cuid())
+  supplier    Supplier            @relation(fields: [supplierId], references: [id])
+  supplierId  String
+  orderDate   DateTime            @default(now())
+  totalAmount Float
+  paidAmount  Float               @default(0)
+  status      String              @default("pending") // pending, completed, cancelled
+  notes       String?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  items       PurchaseOrderItem[]
+}
+
+model PurchaseOrderItem {
+  id              String        @id @default(cuid())
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  purchaseOrderId String
+  product         Product       @relation(fields: [productId], references: [id])
+  productId       String
+  quantity        Float
+  pricePerUnit    Float
+  totalPrice      Float
+  createdAt       DateTime      @default(now())
+}
+
+model Sale {
+  id          String   @id @default(cuid())
+  customer    Customer? @relation(fields: [customerId], references: [id])
+  customerId  String?
+  product     Product  @relation(fields: [productId], references: [id])
+  productId   String
+  quantity    Float
+  pricePerUnit Float
+  totalPrice  Float
+  paidAmount  Float    @default(0)
+  saleDate    DateTime @default(now())
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Payment {
+  id          String    @id @default(cuid())
+  amount      Float
+  paymentDate DateTime  @default(now())
+  paymentType String    // received, paid
+  customer    Customer? @relation(fields: [customerId], references: [id])
+  customerId  String?
+  supplier    Supplier? @relation(fields: [supplierId], references: [id])
+  supplierId  String?
+  notes       String?
+  createdAt   DateTime  @default(now())
+}
+
+model StockMovement {
+  id          String   @id @default(cuid())
+  product     Product  @relation(fields: [productId], references: [id])
+  productId   String
+  quantity    Float    // positive for addition, negative for reduction
+  type        String   // purchase, sale, adjustment
+  reference   String?  // reference to sale/purchase ID
+  notes       String?
+  createdAt   DateTime @default(now())
+}
+
+model CompanySettings {
+  id          String   @id @default(cuid())
+  companyName String
+  address     String?
+  phone       String?
+  email       String?
+  gstNumber   String?
+  logo        String?  // URL or base64
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
